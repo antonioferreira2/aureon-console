@@ -24,6 +24,17 @@
   per-user installation, repeat-install refusal, data-preserving uninstall and
   the existing system-wide install lifecycle in those distributions.
 
+## [0.2.1] - 2026-12-06
+
+### Fixed
+
+- Health indicators report unknown states instead of a false OK.
+- Windows `st-dev` no longer overflows its panel.
+- The installer adds the PATH entry once to the correct shell rc file and
+  removes it cleanly, and panel layout is fixed.
+- Collector tests skip cleanly when `/proc/meminfo` is absent; the hardening
+  export test skips on Windows.
+
 ## [0.2.0] - 2026-10-29
 
 ### Added

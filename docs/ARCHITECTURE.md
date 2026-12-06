@@ -1,6 +1,6 @@
 # Architecture
 
-Author: António Lourenço Ferreira · Version 0.2.0
+Author: António Lourenço Ferreira · Version 0.2.1
 
 ## 1. Design goals
 

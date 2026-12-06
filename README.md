@@ -3,7 +3,7 @@
 Read-only terminal console for Linux servers: system monitoring, diagnostics,
 logs and **Fail2ban security insights** - all in one SSH session.
 
-Author: **António Lourenço Ferreira** · License: **MIT** · Version: **0.2.0**
+Author: **António Lourenço Ferreira** · License: **MIT** · Version: **0.2.1**
 
 > AUREON Console never changes your server. It reads, it reports, it stores its
 > own history locally, and it tells you where a number came from.
@@ -211,7 +211,7 @@ first. Security issues: see [SECURITY.md](SECURITY.md).
 
 ## Status and support
 
-`0.2.0` is the current release and this repository is public. Tested and
+`0.2.1` is the current release and this repository is public. Tested and
 expected platforms are listed above and detailed in
 [COMPATIBILITY.md](docs/COMPATIBILITY.md); security reports follow
 [SECURITY.md](SECURITY.md).
