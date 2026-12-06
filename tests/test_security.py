@@ -234,3 +234,30 @@ def test_no_public_ip_addresses_are_committed():
                 continue
             offenders.append(f"{name}: {address}")
     assert offenders == [], f"possible real addresses committed: {offenders}"
+
+
+def test_indicators_handle_live_ban_without_history():
+    from aureon.models import Health
+    from aureon.security import SecurityService
+
+    jail = JailInfo(name="sshd", enabled=True, runtime=True, currently_banned=1)
+    status = Fail2banStatus(installed=True, service_state="active", jails=[jail], banned_total=1)
+    status.ssh_jail = jail
+    indicators = {i.key: i for i in SecurityService.indicators(status, {})}
+
+    assert indicators["f2b-today"].health is Health.UNKNOWN
+    assert indicators["f2b-today"].health.label == "UNVERIFIED"
+    assert indicators["f2b-live"].value == "1"
+
+
+def test_indicators_configured_but_inactive_jail_is_unverified():
+    from aureon.models import Health
+    from aureon.security import SecurityService
+
+    jail = JailInfo(name="sshd", enabled=None, runtime=False, file_origin="/etc/fail2ban/jail.local")
+    status = Fail2banStatus(installed=True, service_state="inactive", jails=[jail])
+    status.ssh_jail = jail
+    indicators = {i.key: i for i in SecurityService.indicators(status, {})}
+
+    assert indicators["f2b-ssh"].health is Health.UNKNOWN
+    assert indicators["f2b-ssh"].health.label == "UNVERIFIED"

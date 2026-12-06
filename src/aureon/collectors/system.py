@@ -258,7 +258,7 @@ def system_indicators(info: SystemInfo) -> List[Indicator]:
         health = Health.WARN if info.cpu_percent >= 85 else Health.OK
         out.append(Indicator("cpu", "CPU", health, f"{info.cpu_percent:.1f}%", "/proc/stat"))
     else:
-        out.append(Indicator("cpu", "CPU", Health.UNVERIFIED, "n/a", "/proc/stat"))
+        out.append(Indicator("cpu", "CPU", Health.UNKNOWN, "n/a", "/proc/stat"))
 
     if info.mem_percent is not None:
         health = Health.WARN if info.mem_percent >= 90 else Health.OK
@@ -266,14 +266,14 @@ def system_indicators(info: SystemInfo) -> List[Indicator]:
             Indicator("mem", "Memory", health, f"{info.mem_percent:.1f}% ({human_bytes(info.mem_used)})", "/proc/meminfo")
         )
     else:
-        out.append(Indicator("mem", "Memory", Health.UNVERIFIED, "n/a", "/proc/meminfo"))
+        out.append(Indicator("mem", "Memory", Health.UNKNOWN, "n/a", "/proc/meminfo"))
 
     if info.load1 is not None and info.cpu_count:
         ratio = info.load1 / info.cpu_count * 100.0
         health = Health.WARN if ratio >= 90 else Health.OK
         out.append(Indicator("load", "Load", health, f"{info.load1:.2f} / {info.cpu_count} cpu", "/proc/loadavg"))
     elif info.load1 is not None:
-        out.append(Indicator("load", "Load", Health.UNVERIFIED, f"{info.load1:.2f}", "/proc/loadavg"))
+        out.append(Indicator("load", "Load", Health.UNKNOWN, f"{info.load1:.2f}", "/proc/loadavg"))
 
     if info.uptime_seconds is not None:
         out.append(Indicator("uptime", "Uptime", Health.OK, human_duration(info.uptime_seconds), "/proc/uptime"))

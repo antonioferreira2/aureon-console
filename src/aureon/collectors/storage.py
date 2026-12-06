@@ -245,7 +245,7 @@ def storage_indicators(info: StorageInfo) -> List[Indicator]:
         if worst is None or (mount.use_percent or 0) > (worst.use_percent or 0):
             worst = mount
     if worst is None:
-        out.append(Indicator("disk", "Disks", Health.UNVERIFIED, "n/a", "/proc/self/mounts"))
+        out.append(Indicator("disk", "Disks", Health.UNKNOWN, "n/a", "/proc/self/mounts"))
     else:
         out.append(
             Indicator(

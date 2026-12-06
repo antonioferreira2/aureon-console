@@ -239,3 +239,25 @@ def test_docker_collector_handles_missing_daemon(config, monkeypatch):
     result = COLLECTORS["docker"](CollectionContext(config)).collect()
     assert isinstance(result, Result)
     assert result.value is not None or result.availability != Availability.OK
+
+
+def test_system_indicators_unmeasured_values_are_unknown():
+    from aureon.collectors.system import SystemInfo, system_indicators
+    from aureon.models import Health
+
+    info = SystemInfo(cpu_percent=None, mem_total=None, mem_available=None, load1=0.5, cpu_count=0)
+    indicators = {i.key: i for i in system_indicators(info)}
+
+    assert indicators["cpu"].health is Health.UNKNOWN
+    assert indicators["mem"].health is Health.UNKNOWN
+    assert indicators["load"].health is Health.UNKNOWN
+
+
+def test_storage_indicators_without_utilisation_is_unknown():
+    from aureon.collectors.storage import MountEntry, StorageInfo, storage_indicators
+    from aureon.models import Health
+
+    info = StorageInfo(mounts=[MountEntry(device="/dev/sda1", mountpoint="/", fstype="ext4", use_percent=None)])
+    indicators = {i.key: i for i in storage_indicators(info)}
+
+    assert indicators["disk"].health is Health.UNKNOWN
