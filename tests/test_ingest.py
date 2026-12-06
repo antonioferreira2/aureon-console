@@ -186,3 +186,39 @@ def test_max_bytes_limits_a_single_read(tmp_path):
     report = Ingestor(repo, TZ).ingest_files(paths=[str(log)], max_bytes=200)
     assert report.bytes_read <= 200
     assert 0 < report.seen < 50
+
+
+def test_device_id_above_signed_64_bit_is_stored(tmp_path):
+    """Windows st_dev values can exceed SQLite's signed INTEGER range."""
+    log = tmp_path / "fail2ban.log"
+    write_log(log, F2B_LOG)
+    repo = make_repo(tmp_path)
+    huge_device = 2**64 - 5
+    repo.set_cursor("file:test", {"path": str(log), "inode": 2**63 + 7, "device": huge_device})
+    cursor = repo.get_cursor("file:test")
+    assert cursor is not None
+    assert -(2**63) <= cursor["device"] < 2**63
+    assert cursor["device"] == -5
+    assert -(2**63) <= cursor["inode"] < 2**63
+    repo.close()
+
+
+def test_ingest_succeeds_with_device_id_above_signed_64_bit(tmp_path, monkeypatch):
+    log = tmp_path / "fail2ban.log"
+    write_log(log, F2B_LOG)
+    repo = make_repo(tmp_path)
+    real_stat = Path.stat
+
+    class _Stat:
+        def __init__(self, base):
+            self._base = base
+            self.st_dev = 2**64 - 5
+
+        def __getattr__(self, name):
+            return getattr(self._base, name)
+
+    monkeypatch.setattr(Path, "stat", lambda self, *a, **k: _Stat(real_stat(self, *a, **k)) if self == log else real_stat(self, *a, **k))
+    report = Ingestor(repo, TZ).ingest_files(paths=[str(log)])
+    assert report.added == 2
+    assert repo.count_events("ban") == 2
+    repo.close()
