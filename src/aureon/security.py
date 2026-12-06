@@ -114,7 +114,7 @@ class SecurityService:
         elif jail.enabled is False:
             out.append(Indicator("f2b-ssh", "SSH jail", Health.ERROR, f"{jail.name} disabled", jail.file_origin))
         else:
-            out.append(Indicator("f2b-ssh", "SSH jail", Health.UNVERIFIED, f"{jail.name} configured", jail.file_origin))
+            out.append(Indicator("f2b-ssh", "SSH jail", Health.UNKNOWN, f"{jail.name} configured", jail.file_origin))
 
         banned_today = periods.get("today")
         if banned_today and banned_today.data_available:
@@ -128,7 +128,7 @@ class SecurityService:
                 )
             )
         else:
-            out.append(Indicator("f2b-today", "Bans today", Health.UNVERIFIED, "no data", "AUREON store"))
+            out.append(Indicator("f2b-today", "Bans today", Health.UNKNOWN, "no data", "AUREON store"))
 
         if status.root_required:
             out.append(Indicator("f2b-live", "Live ban list", Health.UNKNOWN, "root required", "fail2ban-client"))
