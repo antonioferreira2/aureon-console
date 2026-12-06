@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import csv
 import json
+import sys
+
+import pytest
 
 from aureon.hardening import CHECKS, Outcome
 from aureon.hardening_reports import compare_assessments, export_assessment_csv, export_assessment_json
@@ -124,6 +127,7 @@ def test_comparison_does_not_infer_from_missing_scores_or_checks():
     assert report["changed_checks"][0]["change"] == "added"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes are not enforced on Windows")
 def test_full_assessment_exports_are_private_and_complete(tmp_path):
     payload = {"id": 7, "assessed_at": "now", "tool_version": "0.1", "definition_version": "3",
                "score": None, "checks": [{"outcome": "UNKNOWN", "reason": "missing data", "evidence": ["source"],

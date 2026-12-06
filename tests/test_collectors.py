@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,11 @@ from aureon.collectors.logs import PRIORITY_RANK, parse_file_output, parse_journ
 from aureon.collectors.sensors import parse_sensors
 from aureon.collectors.storage import _read_mounts, read_disks
 from aureon.util import Availability, Result, bar, human_bytes, human_duration, run
+
+requires_proc = pytest.mark.skipif(
+    not sys.platform.startswith("linux") or not Path("/proc/meminfo").exists(),
+    reason="reads Linux /proc, which is not available on this platform",
+)
 
 
 def test_run_executes_without_shell(tmp_path):
@@ -71,6 +77,7 @@ def test_human_helpers():
     assert len(bar(50, 10)) == 10
 
 
+@requires_proc
 def test_system_collector_returns_measured_values(config):
     ctx = CollectionContext(config)
     result = COLLECTORS["system"](ctx).collect()
@@ -81,6 +88,7 @@ def test_system_collector_returns_measured_values(config):
     assert info.cpu_count >= 1
 
 
+@requires_proc
 def test_storage_collector_never_crashes(config):
     ctx = CollectionContext(config)
     result = COLLECTORS["storage"](ctx).collect()
@@ -114,6 +122,7 @@ def test_read_mounts_filters_pseudo_filesystems(tmp_path):
     assert "/proc" not in points and "/sys" not in points
 
 
+@requires_proc
 def test_network_collector(config):
     result = COLLECTORS["network"](CollectionContext(config)).collect()
     assert result.available
