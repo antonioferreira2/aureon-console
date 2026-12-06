@@ -2,15 +2,6 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- The sidebar no longer overlaps the header: navigation and content now share a
-  row below the four-line header, so the product name, host and health lines are
-  readable at every width.
-- The header reports a compact module summary (`modules N/M ok`, plus the
-  modules needing attention) instead of trying to print every module label on a
-  fixed-height line.
-
 ### Changed
 
 - README and installation guide now present the public quick start, install and
@@ -28,6 +19,12 @@
 
 ### Fixed
 
+- The sidebar no longer overlaps the header: navigation and content now share a
+  row below the four-line header, so the product name, host and health lines are
+  readable at every width.
+- The header reports a compact module summary (`modules N/M ok`, plus the
+  modules needing attention) instead of trying to print every module label on a
+  fixed-height line.
 - Health indicators report unknown states instead of a false OK.
 - Windows `st-dev` no longer overflows its panel.
 - The installer adds the PATH entry once to the correct shell rc file and
