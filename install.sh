@@ -52,46 +52,14 @@ done
 
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-# Shell profile that receives the PATH entry for a per-user install.
-shell_rc_file() {
-    case "$(basename "${SHELL:-bash}")" in
-        zsh) echo "$HOME/.zshrc" ;;
-        *) echo "$HOME/.bashrc" ;;
-    esac
-}
-
+# Per-user installs add BINDIR to PATH through the user's shell profile. The
+# entry sits between markers so uninstall removes exactly that block.
 PATH_MARK_BEGIN="# >>> aureon PATH >>>"
 PATH_MARK_END="# <<< aureon PATH <<<"
-
-# Make "aureon" resolve from any new shell: append a marked PATH block to the
-# user's shell profile (once). Skipped when BINDIR is already on PATH.
-ensure_bindir_on_path() {
-    case ":$PATH:" in
-        *":$BINDIR:"*) return 0 ;;
-    esac
-    local rc
-    rc="$(shell_rc_file)"
-    if [ -f "$rc" ] && grep -qF "$PATH_MARK_BEGIN" "$rc"; then
-        echo "    PATH entry already present in $rc"
-        return 0
-    fi
-    {
-        printf '%s\n' "$PATH_MARK_BEGIN"
-        printf 'export PATH="%s:$PATH"\n' "$BINDIR"
-        printf '%s\n' "$PATH_MARK_END"
-    } >> "$rc"
-    echo "    added $BINDIR to PATH in $rc (open a new terminal to use it)"
-}
-
-# Remove the block written by ensure_bindir_on_path, leaving the rest untouched.
-remove_bindir_from_path() {
-    local rc
-    rc="$(shell_rc_file)"
-    if [ -f "$rc" ] && grep -qF "$PATH_MARK_BEGIN" "$rc"; then
-        sed -i "/^$PATH_MARK_BEGIN\$/,/^$PATH_MARK_END\$/d" "$rc"
-        echo "    removed PATH entry from $rc"
-    fi
-}
+case "$(basename "${SHELL:-bash}")" in
+    zsh) RC_FILE="$HOME/.zshrc" ;;
+    *) RC_FILE="$HOME/.bashrc" ;;
+esac
 
 if [ "$UNINSTALL" = "1" ]; then
     echo "==> Removing AUREON Console"
@@ -99,7 +67,10 @@ if [ "$UNINSTALL" = "1" ]; then
         rm -f "$BINDIR/aureon"
         echo "    removed $BINDIR/aureon"
     fi
-    remove_bindir_from_path
+    if [ -f "$RC_FILE" ] && grep -qF "$PATH_MARK_BEGIN" "$RC_FILE"; then
+        sed -i "/^$PATH_MARK_BEGIN\$/,/^$PATH_MARK_END\$/d" "$RC_FILE"
+        echo "    removed PATH entry from $RC_FILE"
+    fi
     if [ -d "$VENV_DIR" ]; then
         rm -rf "$VENV_DIR"
         echo "    removed $VENV_DIR"
@@ -167,7 +138,24 @@ ln -sf "$VENV_DIR/bin/aureon" "$BINDIR/aureon"
 echo "    linked $BINDIR/aureon"
 
 if [ "$(id -u)" != "0" ]; then
-    ensure_bindir_on_path
+    case ":$PATH:" in
+        *":$BINDIR:"*) ;;
+        *)
+            if [ -f "$RC_FILE" ] && grep -qF "$PATH_MARK_BEGIN" "$RC_FILE"; then
+                echo "    PATH entry already present in $RC_FILE"
+            else
+                {
+                    printf '%s
+' "$PATH_MARK_BEGIN"
+                    printf 'export PATH="%s:$PATH"
+' "$BINDIR"
+                    printf '%s
+' "$PATH_MARK_END"
+                } >> "$RC_FILE"
+                echo "    added $BINDIR to PATH in $RC_FILE (open a new terminal to use it)"
+            fi
+            ;;
+    esac
 fi
 
 if [ "$(id -u)" = "0" ]; then
