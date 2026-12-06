@@ -35,25 +35,16 @@ def _parse_iso(text: str) -> Optional[datetime]:
     return parsed
 
 
-_SQLITE_INT_MASK = (1 << 64) - 1
-_SQLITE_INT_SIGN = 1 << 63
-
-
 def _to_sqlite_int(value: object) -> Optional[int]:
-    """Map an OS identifier into SQLite's signed 64-bit INTEGER range.
+    """Wrap an OS identifier into SQLite's signed 64-bit INTEGER range.
 
-    Windows volume serials (st_dev) and some filesystem inode numbers can exceed
-    2**63 - 1, which sqlite3 rejects with OverflowError. The value is only used
-    for equality checks between runs, so a deterministic two's-complement wrap
-    keeps it stable and distinct for practical purposes.
+    Windows volume serials (st_dev) can exceed 2**63 - 1, which sqlite3 rejects
+    with OverflowError. The value is only compared for equality between runs,
+    so a deterministic two's-complement wrap is enough.
     """
     if value is None:
         return None
-    number = int(value)
-    if -_SQLITE_INT_SIGN <= number < _SQLITE_INT_SIGN:
-        return number
-    wrapped = number & _SQLITE_INT_MASK
-    return wrapped - (1 << 64) if wrapped >= _SQLITE_INT_SIGN else wrapped
+    return (int(value) + 2**63) % 2**64 - 2**63
 
 
 class Repository:

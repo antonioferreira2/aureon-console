@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -193,13 +194,11 @@ def test_device_id_above_signed_64_bit_is_stored(tmp_path):
     log = tmp_path / "fail2ban.log"
     write_log(log, F2B_LOG)
     repo = make_repo(tmp_path)
-    huge_device = 2**64 - 5
-    repo.set_cursor("file:test", {"path": str(log), "inode": 2**63 + 7, "device": huge_device})
+    repo.set_cursor("file:test", {"path": str(log), "inode": 2**63 + 7, "device": 2**64 - 5})
     cursor = repo.get_cursor("file:test")
     assert cursor is not None
-    assert -(2**63) <= cursor["device"] < 2**63
     assert cursor["device"] == -5
-    assert -(2**63) <= cursor["inode"] < 2**63
+    assert cursor["inode"] == -(2**63) + 7
     repo.close()
 
 
@@ -209,15 +208,14 @@ def test_ingest_succeeds_with_device_id_above_signed_64_bit(tmp_path, monkeypatc
     repo = make_repo(tmp_path)
     real_stat = Path.stat
 
-    class _Stat:
-        def __init__(self, base):
-            self._base = base
-            self.st_dev = 2**64 - 5
+    def stat_with_huge_device(self, *args, **kwargs):
+        result = real_stat(self, *args, **kwargs)
+        if self != log:
+            return result
+        fields = tuple(result)
+        return os.stat_result(fields[:2] + (2**64 - 5,) + fields[3:10])
 
-        def __getattr__(self, name):
-            return getattr(self._base, name)
-
-    monkeypatch.setattr(Path, "stat", lambda self, *a, **k: _Stat(real_stat(self, *a, **k)) if self == log else real_stat(self, *a, **k))
+    monkeypatch.setattr(Path, "stat", stat_with_huge_device)
     report = Ingestor(repo, TZ).ingest_files(paths=[str(log)])
     assert report.added == 2
     assert repo.count_events("ban") == 2
