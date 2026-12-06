@@ -52,12 +52,54 @@ done
 
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+# Shell profile that receives the PATH entry for a per-user install.
+shell_rc_file() {
+    case "$(basename "${SHELL:-bash}")" in
+        zsh) echo "$HOME/.zshrc" ;;
+        *) echo "$HOME/.bashrc" ;;
+    esac
+}
+
+PATH_MARK_BEGIN="# >>> aureon PATH >>>"
+PATH_MARK_END="# <<< aureon PATH <<<"
+
+# Make "aureon" resolve from any new shell: append a marked PATH block to the
+# user's shell profile (once). Skipped when BINDIR is already on PATH.
+ensure_bindir_on_path() {
+    case ":$PATH:" in
+        *":$BINDIR:"*) return 0 ;;
+    esac
+    local rc
+    rc="$(shell_rc_file)"
+    if [ -f "$rc" ] && grep -qF "$PATH_MARK_BEGIN" "$rc"; then
+        echo "    PATH entry already present in $rc"
+        return 0
+    fi
+    {
+        printf '%s\n' "$PATH_MARK_BEGIN"
+        printf 'export PATH="%s:$PATH"\n' "$BINDIR"
+        printf '%s\n' "$PATH_MARK_END"
+    } >> "$rc"
+    echo "    added $BINDIR to PATH in $rc (open a new terminal to use it)"
+}
+
+# Remove the block written by ensure_bindir_on_path, leaving the rest untouched.
+remove_bindir_from_path() {
+    local rc
+    rc="$(shell_rc_file)"
+    if [ -f "$rc" ] && grep -qF "$PATH_MARK_BEGIN" "$rc"; then
+        sed -i "/^$PATH_MARK_BEGIN\$/,/^$PATH_MARK_END\$/d" "$rc"
+        echo "    removed PATH entry from $rc"
+    fi
+}
+
 if [ "$UNINSTALL" = "1" ]; then
     echo "==> Removing AUREON Console"
     if [ -x "$BINDIR/aureon" ]; then
         rm -f "$BINDIR/aureon"
         echo "    removed $BINDIR/aureon"
     fi
+    remove_bindir_from_path
     if [ -d "$VENV_DIR" ]; then
         rm -rf "$VENV_DIR"
         echo "    removed $VENV_DIR"
@@ -123,6 +165,10 @@ fi
 mkdir -p "$BINDIR"
 ln -sf "$VENV_DIR/bin/aureon" "$BINDIR/aureon"
 echo "    linked $BINDIR/aureon"
+
+if [ "$(id -u)" != "0" ]; then
+    ensure_bindir_on_path
+fi
 
 if [ "$(id -u)" = "0" ]; then
     install -d -m 0700 -o root -g root "$STATE_DIR"
