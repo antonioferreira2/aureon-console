@@ -141,16 +141,13 @@ if [ "$(id -u)" != "0" ]; then
     case ":$PATH:" in
         *":$BINDIR:"*) ;;
         *)
-            if [ -f "$RC_FILE" ] && grep -qF "$PATH_MARK_BEGIN" "$RC_FILE"; then
+            if grep -qF "$PATH_MARK_BEGIN" "$RC_FILE" 2>/dev/null; then
                 echo "    PATH entry already present in $RC_FILE"
             else
                 {
-                    printf '%s
-' "$PATH_MARK_BEGIN"
-                    printf 'export PATH="%s:$PATH"
-' "$BINDIR"
-                    printf '%s
-' "$PATH_MARK_END"
+                    printf '%s\n' "$PATH_MARK_BEGIN"
+                    printf 'export PATH="%s:$PATH"\n' "$BINDIR"
+                    printf '%s\n' "$PATH_MARK_END"
                 } >> "$RC_FILE"
                 echo "    added $BINDIR to PATH in $RC_FILE (open a new terminal to use it)"
             fi
