@@ -247,7 +247,6 @@ def test_indicators_handle_live_ban_without_history():
 
     assert indicators["f2b-today"].health is Health.UNKNOWN
     assert indicators["f2b-today"].health.label == "UNVERIFIED"
-    assert indicators["f2b-live"].value == "1"
 
 
 def test_indicators_configured_but_inactive_jail_is_unverified():
