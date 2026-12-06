@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import os
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 from aureon.db.repo import Repository
 from aureon.ingest import Ingestor
@@ -114,6 +117,10 @@ def test_truncation_is_detected(tmp_path):
     assert repo.count_events() == 3
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="POSIX chmod(0o000) does not deny reads on Windows, so the file stays readable",
+)
 def test_unreadable_file_is_reported_not_ignored(tmp_path):
     log = tmp_path / "fail2ban.log"
     write_log(log, F2B_LOG)

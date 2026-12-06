@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,10 @@ def test_write_operations_are_disabled_in_the_client():
     assert "disabled" in (result.error or "")
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="POSIX permission bits are not meaningful on Windows NTFS (st_mode is always 0o777 for dirs)",
+)
 def test_state_directory_is_private(config):
     config.ensure_dirs()
     mode = Path(config.state_dir).stat().st_mode
