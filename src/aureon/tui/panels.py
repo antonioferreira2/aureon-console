@@ -18,7 +18,7 @@ from ..collectors.tools import ToolStatus
 from ..fail2ban.detect import Fail2banStatus
 from ..models import Health, PeriodStats
 from ..periods import BUILTIN_PERIODS
-from ..util import Availability, Result, bar, human_bytes, human_duration, pct
+from ..util import Availability, Result, human_bytes, human_duration, pct
 from ..i18n import tr
 from .widgets import HEALTH_STYLE, empty_state, make_table, source_text
 
@@ -61,6 +61,18 @@ def _table_block(*renderables):
     return Group(*[item for item in renderables if item is not None and not isinstance(item, Widget)])
 
 
+def gauge(percentage: float, width: int = 24) -> Text:
+    """Coloured block gauge (Rich only): green < 70%, amber < 90%, red otherwise."""
+    percentage = max(0.0, min(100.0, percentage))
+    filled = int(round(percentage / 100.0 * width))
+    color = "#e06c75" if percentage >= 90 else "#e5c07b" if percentage >= 70 else "#98c379"
+    text = Text()
+    text.append("\u2588" * filled, style=color)
+    text.append("\u2591" * (width - filled), style="#3b4252")
+    text.append(f" {percentage:5.1f}%", style=f"bold {color}")
+    return text
+
+
 def render_system(info: SystemInfo, language: str = "en"):
     return _table_block(
         Text(_t("ui.host", language), style="bold #e6edf3"),
@@ -73,10 +85,10 @@ def render_system(info: SystemInfo, language: str = "en"):
         ]),
         Text(_t("ui.resources", language), style="bold #e6edf3"),
         make_table([_t("ui.metric", language), _t("ui.value", language), _t("ui.usage", language)], [
-            [_t("ui.cpu", language), f"{info.cpu_percent:.1f}%" if info.cpu_percent is not None else "n/a", bar(info.cpu_percent or 0)],
+            [_t("ui.cpu", language), f"{info.cpu_percent:.1f}%" if info.cpu_percent is not None else "n/a", gauge(info.cpu_percent or 0)],
             [_t("ui.load", language), f"{info.load1 if info.load1 is not None else '?'} / {info.load5 if info.load5 is not None else '?'} / {info.load15 if info.load15 is not None else '?'}", f"of {info.cpu_count} cpu"],
-            [_t("ui.memory", language), f"{human_bytes(info.mem_used)} / {human_bytes(info.mem_total)}" + (f" ({info.mem_percent:.0f}%)" if info.mem_percent is not None else ""), bar(info.mem_percent or 0)],
-            [_t("ui.swap", language), f"{human_bytes(info.swap_used)} / {human_bytes(info.swap_total)}", bar(pct(info.swap_used or 0, info.swap_total or 0))],
+            [_t("ui.memory", language), f"{human_bytes(info.mem_used)} / {human_bytes(info.mem_total)}" + (f" ({info.mem_percent:.0f}%)" if info.mem_percent is not None else ""), gauge(info.mem_percent or 0)],
+            [_t("ui.swap", language), f"{human_bytes(info.swap_used)} / {human_bytes(info.swap_total)}", gauge(pct(info.swap_used or 0, info.swap_total or 0))],
         ]),
         Text(f"CPU model: {info.cpu_model or _t('ui.unknown', language)}", style="#6e7681"),
     )

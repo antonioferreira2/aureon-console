@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import pytest
 
 from aureon.db.repo import Repository
 from aureon.ingest import Ingestor
@@ -113,6 +117,10 @@ def test_truncation_is_detected(tmp_path):
     assert repo.count_events() == 3
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="POSIX chmod(0o000) does not deny reads on Windows, so the file stays readable",
+)
 def test_unreadable_file_is_reported_not_ignored(tmp_path):
     log = tmp_path / "fail2ban.log"
     write_log(log, F2B_LOG)
@@ -186,3 +194,36 @@ def test_max_bytes_limits_a_single_read(tmp_path):
     report = Ingestor(repo, TZ).ingest_files(paths=[str(log)], max_bytes=200)
     assert report.bytes_read <= 200
     assert 0 < report.seen < 50
+
+
+def test_device_id_above_signed_64_bit_is_stored(tmp_path):
+    """Windows st_dev values can exceed SQLite's signed INTEGER range."""
+    log = tmp_path / "fail2ban.log"
+    write_log(log, F2B_LOG)
+    repo = make_repo(tmp_path)
+    repo.set_cursor("file:test", {"path": str(log), "inode": 2**63 + 7, "device": 2**64 - 5})
+    cursor = repo.get_cursor("file:test")
+    assert cursor is not None
+    assert cursor["device"] == -5
+    assert cursor["inode"] == -(2**63) + 7
+    repo.close()
+
+
+def test_ingest_succeeds_with_device_id_above_signed_64_bit(tmp_path, monkeypatch):
+    log = tmp_path / "fail2ban.log"
+    write_log(log, F2B_LOG)
+    repo = make_repo(tmp_path)
+    real_stat = Path.stat
+
+    def stat_with_huge_device(self, *args, **kwargs):
+        result = real_stat(self, *args, **kwargs)
+        if self != log:
+            return result
+        fields = tuple(result)
+        return os.stat_result(fields[:2] + (2**64 - 5,) + fields[3:10])
+
+    monkeypatch.setattr(Path, "stat", stat_with_huge_device)
+    report = Ingestor(repo, TZ).ingest_files(paths=[str(log)])
+    assert report.added == 2
+    assert repo.count_events("ban") == 2
+    repo.close()

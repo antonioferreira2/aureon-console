@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,11 @@ from aureon.collectors.logs import PRIORITY_RANK, parse_file_output, parse_journ
 from aureon.collectors.sensors import parse_sensors
 from aureon.collectors.storage import _read_mounts, read_disks
 from aureon.util import Availability, Result, bar, human_bytes, human_duration, run
+
+requires_proc = pytest.mark.skipif(
+    not sys.platform.startswith("linux") or not Path("/proc/meminfo").exists(),
+    reason="reads Linux /proc, which is not available on this platform",
+)
 
 
 def test_run_executes_without_shell(tmp_path):
@@ -71,6 +77,7 @@ def test_human_helpers():
     assert len(bar(50, 10)) == 10
 
 
+@requires_proc
 def test_system_collector_returns_measured_values(config):
     ctx = CollectionContext(config)
     result = COLLECTORS["system"](ctx).collect()
@@ -81,6 +88,7 @@ def test_system_collector_returns_measured_values(config):
     assert info.cpu_count >= 1
 
 
+@requires_proc
 def test_storage_collector_never_crashes(config):
     ctx = CollectionContext(config)
     result = COLLECTORS["storage"](ctx).collect()
@@ -114,6 +122,7 @@ def test_read_mounts_filters_pseudo_filesystems(tmp_path):
     assert "/proc" not in points and "/sys" not in points
 
 
+@requires_proc
 def test_network_collector(config):
     result = COLLECTORS["network"](CollectionContext(config)).collect()
     assert result.available
@@ -239,3 +248,25 @@ def test_docker_collector_handles_missing_daemon(config, monkeypatch):
     result = COLLECTORS["docker"](CollectionContext(config)).collect()
     assert isinstance(result, Result)
     assert result.value is not None or result.availability != Availability.OK
+
+
+def test_system_indicators_unmeasured_values_are_unknown():
+    from aureon.collectors.system import SystemInfo, system_indicators
+    from aureon.models import Health
+
+    info = SystemInfo(cpu_percent=None, mem_total=None, mem_available=None, load1=0.5, cpu_count=0)
+    indicators = {i.key: i for i in system_indicators(info)}
+
+    assert indicators["cpu"].health is Health.UNKNOWN
+    assert indicators["mem"].health is Health.UNKNOWN
+    assert indicators["load"].health is Health.UNKNOWN
+
+
+def test_storage_indicators_without_utilisation_is_unknown():
+    from aureon.collectors.storage import MountEntry, StorageInfo, storage_indicators
+    from aureon.models import Health
+
+    info = StorageInfo(mounts=[MountEntry(device="/dev/sda1", mountpoint="/", fstype="ext4", use_percent=None)])
+    indicators = {i.key: i for i in storage_indicators(info)}
+
+    assert indicators["disk"].health is Health.UNKNOWN

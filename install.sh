@@ -52,11 +52,24 @@ done
 
 SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
 
+# Per-user installs add BINDIR to PATH through the user's shell profile. The
+# entry sits between markers so uninstall removes exactly that block.
+PATH_MARK_BEGIN="# >>> aureon PATH >>>"
+PATH_MARK_END="# <<< aureon PATH <<<"
+case "$(basename "${SHELL:-bash}")" in
+    zsh) RC_FILE="$HOME/.zshrc" ;;
+    *) RC_FILE="$HOME/.bashrc" ;;
+esac
+
 if [ "$UNINSTALL" = "1" ]; then
     echo "==> Removing AUREON Console"
     if [ -x "$BINDIR/aureon" ]; then
         rm -f "$BINDIR/aureon"
         echo "    removed $BINDIR/aureon"
+    fi
+    if [ -f "$RC_FILE" ] && grep -qF "$PATH_MARK_BEGIN" "$RC_FILE"; then
+        sed -i "/^$PATH_MARK_BEGIN\$/,/^$PATH_MARK_END\$/d" "$RC_FILE"
+        echo "    removed PATH entry from $RC_FILE"
     fi
     if [ -d "$VENV_DIR" ]; then
         rm -rf "$VENV_DIR"
@@ -123,6 +136,24 @@ fi
 mkdir -p "$BINDIR"
 ln -sf "$VENV_DIR/bin/aureon" "$BINDIR/aureon"
 echo "    linked $BINDIR/aureon"
+
+if [ "$(id -u)" != "0" ]; then
+    case ":$PATH:" in
+        *":$BINDIR:"*) ;;
+        *)
+            if grep -qF "$PATH_MARK_BEGIN" "$RC_FILE" 2>/dev/null; then
+                echo "    PATH entry already present in $RC_FILE"
+            else
+                {
+                    printf '%s\n' "$PATH_MARK_BEGIN"
+                    printf 'export PATH="%s:$PATH"\n' "$BINDIR"
+                    printf '%s\n' "$PATH_MARK_END"
+                } >> "$RC_FILE"
+                echo "    added $BINDIR to PATH in $RC_FILE (open a new terminal to use it)"
+            fi
+            ;;
+    esac
+fi
 
 if [ "$(id -u)" = "0" ]; then
     install -d -m 0700 -o root -g root "$STATE_DIR"

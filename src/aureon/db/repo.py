@@ -35,6 +35,18 @@ def _parse_iso(text: str) -> Optional[datetime]:
     return parsed
 
 
+def _to_sqlite_int(value: object) -> Optional[int]:
+    """Wrap an OS identifier into SQLite's signed 64-bit INTEGER range.
+
+    Windows volume serials (st_dev) can exceed 2**63 - 1, which sqlite3 rejects
+    with OverflowError. The value is only compared for equality between runs,
+    so a deterministic two's-complement wrap is enough.
+    """
+    if value is None:
+        return None
+    return (int(value) + 2**63) % 2**64 - 2**63
+
+
 class Repository:
     """Thread-safe SQLite repository.
 
@@ -212,8 +224,8 @@ class Repository:
         conn = self.conn
         columns = {
             "path": str(values.get("path", "")),
-            "inode": values.get("inode"),
-            "device": values.get("device"),
+            "inode": _to_sqlite_int(values.get("inode")),
+            "device": _to_sqlite_int(values.get("device")),
             "size": int(values.get("size", 0) or 0),
             "offset": int(values.get("offset", 0) or 0),
             "line": int(values.get("line", 0) or 0),
